@@ -42,6 +42,7 @@ Starts the proxy if it is not running, registers the channel with it and returns
 | `url_refresher` | `callable() -> master url`. It is called on a worker thread, so it may block. It resolves an empty `master_url` and renews an address that no longer works |
 | `headers` | Request headers (a dict) that the proxy sends for this channel, or a callable returning them (runs on a worker thread) |
 | `refresh_on_failure` | Call `url_refresher` whenever the master playlist cannot be fetched. For addresses that expire |
+| `session_param` | Name of the query parameter of the master address that carries the id of the stream session (default `sid`). When a running channel is registered again with another session id, the proxy discards what it served from the old session. A provider whose addresses carry no session id can ignore it |
 
 `registerChannel` makes no network call itself: with an empty `master_url` and a `url_refresher` the stream address is looked up on a worker thread when the player requests it. That keeps the zap fast.
 
