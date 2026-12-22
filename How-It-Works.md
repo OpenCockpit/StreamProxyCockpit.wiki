@@ -37,6 +37,10 @@ A channel can have request headers (for example a user agent or a token) which t
 
 Some channels deliver video and audio as two streams (`#EXT-X-MEDIA:TYPE=AUDIO` in the master playlist). The decoder of the receiver cannot play that as it is. For such a channel the proxy fetches the video and audio segments, decrypts them if they are AES-128 encrypted, and muxes them into single transport stream segments that it serves as a normal HLS stream. Audio that arrives late is muxed into its window when it is there, and replaced by silence only when it does not arrive in time.
 
+The proxy cuts the stream into its own *windows* (one per segment of the stream server) and numbers them itself. At a content switch (an ad starts or ends) the server's timestamps jump. The proxy shifts every window from there on so that the timeline the receiver gets never jumps, and the playlist it serves has **no** `#EXT-X-DISCONTINUITY` tags: with the tags the player flushed and restarted at each switch, which showed as blocky video when an ad changed to the film. The windows after a switch still carry the discontinuity flag in their transport stream packets, so the decoder is told about the new stream. The first window after a switch is held back until its audio is there (up to 5 seconds), so that it is published once, with sound.
+
+A VOD title (a channel whose id starts with `vod`) is served the same way, but its playlist keeps the discontinuity tags and ends with `#EXT-X-ENDLIST` when the title does.
+
 ## Muxed streams
 
 A stream that already carries video and audio together can still be made of independently encoded pieces: at every `#EXT-X-DISCONTINUITY` (an ad starts or ends) the timestamps jump, the continuity counters start again and PIDs or codec parameters may change. The decoder of some receivers shows distorted video for a few seconds then.
@@ -48,6 +52,8 @@ A stream that cannot be processed this way (fMP4 or byte-range segments, SAMPLE-
 ## Recording
 
 Enigma2's recorder writes whatever the source delivers into the file. A stream with ad breaks would make the recording end or become unplayable at the first break. A recording is therefore not made from the HLS playlist but from `/rec/<channel id>.ts`: the proxy concatenates the segments of the channel into one transport stream from the live edge on, with a continuous timeline. If the source stops for a moment (the stream is renewed, the network drops), the proxy keeps the connection to the recorder open and carries on when the stream is back, so the recorder does not end the recording and start another file.
+
+A recording of a VOD title is the whole title from its first segment on, written as fast as the proxy produces it, and ends with the title. If the recorder asks again after that (it takes the end of the stream for an interruption), the proxy answers `410`, so the title is not recorded twice.
 
 Everything runs through the same pipeline as live playback. A channel that you watch while it is recorded is downloaded once, and several recordings and timeshifts of the same channel share it.
 
